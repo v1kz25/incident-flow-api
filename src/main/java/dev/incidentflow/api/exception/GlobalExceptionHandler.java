@@ -49,6 +49,45 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Recurso de directorio no encontrado.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 404
+     */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException ex,
+                                                                HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    /**
+     * Transición de estado no permitida.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 400
+     */
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTransition(InvalidStatusTransitionException ex,
+                                                                 HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Asignación inválida.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 400
+     */
+    @ExceptionHandler(InvalidAssignmentException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAssignment(InvalidAssignmentException ex,
+                                                                 HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
      * Acceso denegado por rol.
      *
      * @param ex      excepción capturada

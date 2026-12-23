@@ -19,3 +19,7 @@ Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
 - `POST /api/incidents` crea un incidente OPEN con título, descripción y severidad (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
 - `GET /api/incidents` y `GET /api/incidents/{id}`: un REQUESTER solo ve los suyos; AGENT y ADMIN ven todos.
 - Sin token: 401. Datos inválidos: 400 con mensaje comprensible.
+- `GET /api/teams` lista equipos; `GET /api/users` (AGENT/ADMIN) lista usuarios y su equipo.
+- `PATCH /api/incidents/{id}/status` (AGENT/ADMIN): OPEN → INVESTIGATING → RESOLVED.
+- `PATCH /api/incidents/{id}/assignment` (AGENT/ADMIN) con `{ assigneeId, teamId }`. Solo se asigna a AGENT o ADMIN.
+- Transiciones inválidas y asignaciones a REQUESTER: 400. Acciones sin permiso: 403.

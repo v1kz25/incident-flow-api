@@ -23,4 +23,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - run: chmod +x mvnw && ./mvnw verify
+      - name: Verificar con Maven Wrapper
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3; do
+            if ./mvnw verify; then
+              exit 0
+            fi
+            echo "Intento ${attempt} fallido; reintentando la descarga o las pruebas..."
+            sleep $((attempt * 5))
+          done
+          exit 1

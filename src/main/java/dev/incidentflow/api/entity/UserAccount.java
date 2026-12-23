@@ -5,9 +5,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
@@ -37,6 +40,10 @@ public class UserAccount {
 
     @Column(name = "active", nullable = false)
     private boolean active = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private Team team;
 
     protected UserAccount() {
         // Requerido por JPA
@@ -78,5 +85,18 @@ public class UserAccount {
 
     public boolean isActive() {
         return active;
+    }
+
+    public Team getTeam() {
+        return team;
+    }
+
+    /**
+     * Asigna el equipo de la cuenta.
+     *
+     * @param team equipo, o {@code null} si no pertenece a ninguno
+     */
+    public void setTeam(Team team) {
+        this.team = team;
     }
 }
