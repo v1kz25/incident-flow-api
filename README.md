@@ -23,3 +23,6 @@ Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
 - `PATCH /api/incidents/{id}/status` (AGENT/ADMIN): OPEN → INVESTIGATING → RESOLVED.
 - `PATCH /api/incidents/{id}/assignment` (AGENT/ADMIN) con `{ assigneeId, teamId }`. Solo se asigna a AGENT o ADMIN.
 - Transiciones inválidas y asignaciones a REQUESTER: 400. Acciones sin permiso: 403.
+- `PATCH /api/incidents/{id}` edita título, descripción y severidad. Un REQUESTER solo edita los suyos.
+- Toda mutación envía `version`. Si no coincide, la API responde 409 con el incidente actual y no sobrescribe el cambio previo.
+- Un incidente RESOLVED no admite edición de contenido.

@@ -3,6 +3,7 @@ package dev.incidentflow.api.controller;
 import dev.incidentflow.api.dto.AssignIncidentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
+import dev.incidentflow.api.dto.UpdateIncidentRequest;
 import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
 import dev.incidentflow.api.security.AccountPrincipal;
 import dev.incidentflow.api.service.IncidentService;
@@ -72,6 +73,21 @@ public class IncidentController {
     }
 
     /**
+     * Edita título, descripción y severidad si la versión coincide.
+     *
+     * @param id        identificador
+     * @param request   datos y versión leída
+     * @param principal usuario autenticado
+     * @return el incidente actualizado
+     */
+    @PatchMapping("/{id}")
+    public ResponseEntity<IncidentResponse> update(@PathVariable Long id,
+                                                   @Valid @RequestBody UpdateIncidentRequest request,
+                                                   @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(incidentService.update(id, request, principal));
+    }
+
+    /**
      * Cambia el estado de un incidente.
      *
      * @param id        identificador
@@ -98,7 +114,7 @@ public class IncidentController {
     @PatchMapping("/{id}/assignment")
     @PreAuthorize("hasAnyRole('AGENT', 'ADMIN')")
     public ResponseEntity<IncidentResponse> assign(@PathVariable Long id,
-                                                   @RequestBody AssignIncidentRequest request,
+                                                   @Valid @RequestBody AssignIncidentRequest request,
                                                    @AuthenticationPrincipal AccountPrincipal principal) {
         return ResponseEntity.ok(incidentService.assign(id, request, principal));
     }

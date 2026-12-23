@@ -17,6 +17,7 @@ import java.time.Instant;
  * @param team        equipo asignado, si lo hay
  * @param createdAt   instante de creación
  * @param updatedAt   instante de última actualización
+ * @param version     versión para detectar ediciones concurrentes
  */
 public record IncidentResponse(
         Long id,
@@ -28,5 +29,6 @@ public record IncidentResponse(
         UserResponse assignee,
         TeamResponse team,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        Long version) {
 }
