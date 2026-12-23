@@ -45,6 +45,14 @@ public class Incident {
     @JoinColumn(name = "reporter_id", nullable = false)
     private UserAccount reporter;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private UserAccount assignee;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private Team team;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -104,5 +112,37 @@ public class Incident {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public UserAccount getAssignee() {
+        return assignee;
+    }
+
+    public Team getTeam() {
+        return team;
+    }
+
+    /**
+     * Cambia el estado y actualiza la marca temporal.
+     *
+     * @param status nuevo estado
+     * @param now    instante del cambio
+     */
+    public void changeStatus(IncidentStatus status, Instant now) {
+        this.status = status;
+        this.updatedAt = now;
+    }
+
+    /**
+     * Asigna responsable y equipo.
+     *
+     * @param assignee responsable, o {@code null} para dejarlo sin asignar
+     * @param team     equipo, o {@code null} para dejarlo sin equipo
+     * @param now      instante de la asignación
+     */
+    public void assign(UserAccount assignee, Team team, Instant now) {
+        this.assignee = assignee;
+        this.team = team;
+        this.updatedAt = now;
     }
 }

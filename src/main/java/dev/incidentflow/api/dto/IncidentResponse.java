@@ -13,6 +13,8 @@ import java.time.Instant;
  * @param severity    severidad
  * @param status      estado actual
  * @param reporter    usuario que lo creó
+ * @param assignee    responsable asignado, si lo hay
+ * @param team        equipo asignado, si lo hay
  * @param createdAt   instante de creación
  * @param updatedAt   instante de última actualización
  */
@@ -23,6 +25,8 @@ public record IncidentResponse(
         Severity severity,
         IncidentStatus status,
         UserResponse reporter,
+        UserResponse assignee,
+        TeamResponse team,
         Instant createdAt,
         Instant updatedAt) {
 }
