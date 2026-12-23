@@ -1,7 +1,21 @@
 # IncidentFlow API
-Esqueleto inicial sin funcionalidades de negocio. Java 21, Spring Boot 4.2.0, Maven Wrapper, PostgreSQL y Flyway. Consulta [la guía](docs/engineering-guide.md) y las issues.
+API de IncidentFlow. Java 21, Spring Boot 4.2.0, Maven Wrapper, PostgreSQL y Flyway. Consulta [la guía](docs/engineering-guide.md) y las issues.
 
 ## Inicio local
 Necesitas Java 21, PostgreSQL y acceso a Maven Central. Crea una base y usuario llamados incidentflow con contraseña incidentflow para desarrollo local, o establece DB_URL, DB_USER y DB_PASSWORD. No uses estas credenciales en producción.
 
-En Windows: ./mvnw.cmd spring-boot:run; pruebas: ./mvnw.cmd verify. En Unix: ./mvnw spring-boot:run y ./mvnw verify. El servidor arranca en el puerto 8080; aún no hay endpoints de negocio. Las migraciones van en src/main/resources/db/migration.
+En Windows: ./mvnw.cmd spring-boot:run; pruebas: ./mvnw.cmd verify. En Unix: ./mvnw spring-boot:run y ./mvnw verify. El servidor arranca en el puerto 8080. Las migraciones van en src/main/resources/db/migration.
+
+Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
+
+- nora@incidentflow.local / requester123 (REQUESTER)
+- alex@incidentflow.local / agent123 (AGENT)
+- admin@incidentflow.local / admin123 (ADMIN)
+
+## Contrato inicial
+- `POST /api/auth/login` con `{ "email", "password" }` devuelve `{ token, tokenType, user }`.
+- El resto de rutas requieren `Authorization: Bearer <token>`.
+- `GET /api/auth/me` devuelve el usuario autenticado.
+- `POST /api/incidents` crea un incidente OPEN con título, descripción y severidad (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+- `GET /api/incidents` y `GET /api/incidents/{id}`: un REQUESTER solo ve los suyos; AGENT y ADMIN ven todos.
+- Sin token: 401. Datos inválidos: 400 con mensaje comprensible.

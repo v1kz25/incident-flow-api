@@ -1,0 +1,108 @@
+package dev.incidentflow.api.entity;
+
+import dev.incidentflow.api.domain.IncidentStatus;
+import dev.incidentflow.api.domain.Severity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.Instant;
+
+/**
+ * Incidente reportado por un usuario.
+ */
+@Entity
+@Table(name = "incidents")
+public class Incident {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
+    @Column(name = "title", nullable = false, length = 160)
+    private String title;
+
+    @Column(name = "description", nullable = false, length = 4000)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "severity", nullable = false, length = 20)
+    private Severity severity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private IncidentStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "reporter_id", nullable = false)
+    private UserAccount reporter;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Incident() {
+        // Requerido por JPA
+    }
+
+    /**
+     * Crea un incidente en estado OPEN.
+     *
+     * @param title       título breve
+     * @param description detalle del incidente
+     * @param severity    severidad
+     * @param reporter    usuario que lo crea
+     * @param now         instante de creación
+     */
+    public Incident(String title, String description, Severity severity, UserAccount reporter, Instant now) {
+        this.title = title;
+        this.description = description;
+        this.severity = severity;
+        this.status = IncidentStatus.OPEN;
+        this.reporter = reporter;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Severity getSeverity() {
+        return severity;
+    }
+
+    public IncidentStatus getStatus() {
+        return status;
+    }
+
+    public UserAccount getReporter() {
+        return reporter;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
