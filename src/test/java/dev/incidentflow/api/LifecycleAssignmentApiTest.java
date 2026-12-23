@@ -49,11 +49,13 @@ class LifecycleAssignmentApiTest {
         String alexToken = login("alex@incidentflow.local", "agent123");
         Number alexId = userId(alexToken, "alex@incidentflow.local");
         Number supportId = teamId(alexToken, "Soporte");
+        Number version = currentVersion(alexToken, incidentId);
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/assignment")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"assigneeId\":" + alexId + ",\"teamId\":" + supportId + "}"))
+                        .content("{\"assigneeId\":" + alexId + ",\"teamId\":" + supportId
+                                + ",\"version\":" + version + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assignee.email").value("alex@incidentflow.local"))
                 .andExpect(jsonPath("$.team.name").value("Soporte"));
@@ -75,18 +77,14 @@ class LifecycleAssignmentApiTest {
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"INVESTIGATING"}
-                                """))
+                        .content(statusBody("INVESTIGATING", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INVESTIGATING"));
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"RESOLVED"}
-                                """))
+                        .content(statusBody("RESOLVED", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RESOLVED"));
     }
@@ -101,9 +99,7 @@ class LifecycleAssignmentApiTest {
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"RESOLVED"}
-                                """))
+                        .content(statusBody("RESOLVED", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No se puede pasar de OPEN a RESOLVED"));
     }
@@ -118,7 +114,7 @@ class LifecycleAssignmentApiTest {
                         .header("Authorization", "Bearer " + noraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"status":"INVESTIGATING"}
+                                {"status":"INVESTIGATING","version":0}
                                 """))
                 .andExpect(status().isForbidden());
 
@@ -126,7 +122,7 @@ class LifecycleAssignmentApiTest {
                         .header("Authorization", "Bearer " + noraToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"assigneeId":1,"teamId":1}
+                                {"assigneeId":1,"teamId":1,"version":0}
                                 """))
                 .andExpect(status().isForbidden());
     }
@@ -138,20 +134,19 @@ class LifecycleAssignmentApiTest {
         Number incidentId = createIncident(noraToken);
         String alexToken = login("alex@incidentflow.local", "agent123");
         Number noraId = userId(alexToken, "nora@incidentflow.local");
+        Number version = currentVersion(alexToken, incidentId);
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/assignment")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"assigneeId\":" + noraId + "}"))
+                        .content("{\"assigneeId\":" + noraId + ",\"version\":" + version + "}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Solo se puede asignar a un agente o administrador"));
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/assignment")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"assigneeId":9999}
-                                """))
+                        .content("{\"assigneeId\":9999,\"version\":" + version + "}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("No existe el usuario con id 9999"));
     }
@@ -181,34 +176,26 @@ class LifecycleAssignmentApiTest {
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"INVESTIGATING"}
-                                """))
+                        .content(statusBody("INVESTIGATING", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"OPEN"}
-                                """))
+                        .content(statusBody("OPEN", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No se puede pasar de INVESTIGATING a OPEN"));
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"RESOLVED"}
-                                """))
+                        .content(statusBody("RESOLVED", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"INVESTIGATING"}
-                                """))
+                        .content(statusBody("INVESTIGATING", currentVersion(alexToken, incidentId))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No se puede pasar de RESOLVED a INVESTIGATING"));
     }
@@ -223,9 +210,7 @@ class LifecycleAssignmentApiTest {
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/assignment")
                         .header("Authorization", "Bearer " + alexToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"teamId":9999}
-                                """))
+                        .content("{\"teamId\":9999,\"version\":" + currentVersion(alexToken, incidentId) + "}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("No existe el equipo con id 9999"));
     }
@@ -240,9 +225,7 @@ class LifecycleAssignmentApiTest {
         mockMvc.perform(patch("/api/incidents/" + incidentId + "/status")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"status":"INVESTIGATING"}
-                                """))
+                        .content(statusBody("INVESTIGATING", currentVersion(adminToken, incidentId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INVESTIGATING"));
     }
@@ -253,7 +236,7 @@ class LifecycleAssignmentApiTest {
         mockMvc.perform(patch("/api/incidents/1/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"status":"INVESTIGATING"}
+                                {"status":"INVESTIGATING","version":0}
                                 """))
                 .andExpect(status().isUnauthorized());
     }
@@ -268,6 +251,18 @@ class LifecycleAssignmentApiTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+    }
+
+    private Number currentVersion(String token, Number incidentId) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/incidents/" + incidentId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.version");
+    }
+
+    private String statusBody(String status, Number version) {
+        return "{\"status\":\"" + status + "\",\"version\":" + version + "}";
     }
 
     private Number userId(String token, String email) throws Exception {

@@ -6,9 +6,13 @@ import jakarta.validation.constraints.NotNull;
 /**
  * Petición de cambio de estado.
  *
- * @param status nuevo estado
+ * @param status  nuevo estado
+ * @param version versión leída por el cliente
  */
 public record UpdateIncidentStatusRequest(
         @NotNull(message = "El estado es obligatorio")
-        IncidentStatus status) {
+        IncidentStatus status,
+
+        @NotNull(message = "La versión es obligatoria")
+        Long version) {
 }

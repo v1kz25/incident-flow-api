@@ -6,6 +6,7 @@ import dev.incidentflow.api.dto.AssignIncidentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
 import dev.incidentflow.api.dto.TeamResponse;
+import dev.incidentflow.api.dto.UpdateIncidentRequest;
 import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
 import dev.incidentflow.api.dto.UserResponse;
 import dev.incidentflow.api.entity.Incident;
@@ -13,8 +14,10 @@ import dev.incidentflow.api.entity.Team;
 import dev.incidentflow.api.entity.UserAccount;
 import dev.incidentflow.api.exception.IncidentNotFoundException;
 import dev.incidentflow.api.exception.InvalidAssignmentException;
+import dev.incidentflow.api.exception.InvalidIncidentEditException;
 import dev.incidentflow.api.exception.InvalidStatusTransitionException;
 import dev.incidentflow.api.exception.ResourceNotFoundException;
+import dev.incidentflow.api.exception.StaleIncidentException;
 import dev.incidentflow.api.repository.IncidentRepository;
 import dev.incidentflow.api.repository.TeamRepository;
 import dev.incidentflow.api.repository.UserAccountRepository;
@@ -95,6 +98,29 @@ public class IncidentService {
     }
 
     /**
+     * Edita el contenido si el usuario puede verlo y la versión coincide.
+     *
+     * @param id        identificador
+     * @param request   datos y versión leída
+     * @param principal usuario autenticado
+     * @return el incidente actualizado
+     */
+    @Transactional
+    public IncidentResponse update(Long id, UpdateIncidentRequest request, AccountPrincipal principal) {
+        Incident incident = loadVisible(id, principal);
+        requireCurrentVersion(incident, request.version());
+        if (incident.getStatus() == IncidentStatus.RESOLVED) {
+            throw new InvalidIncidentEditException("No se puede editar un incidente resuelto");
+        }
+        incident.updateDetails(
+                request.title().trim(),
+                request.description().trim(),
+                request.severity(),
+                Instant.now());
+        return persist(incident);
+    }
+
+    /**
      * Cambia el estado si la transición está permitida.
      *
      * @param id        identificador
@@ -105,12 +131,13 @@ public class IncidentService {
     @Transactional
     public IncidentResponse updateStatus(Long id, UpdateIncidentStatusRequest request, AccountPrincipal principal) {
         Incident incident = loadVisible(id, principal);
+        requireCurrentVersion(incident, request.version());
         IncidentStatus next = request.status();
         if (!isAllowedTransition(incident.getStatus(), next)) {
             throw new InvalidStatusTransitionException(incident.getStatus(), next);
         }
         incident.changeStatus(next, Instant.now());
-        return toResponse(incident);
+        return persist(incident);
     }
 
     /**
@@ -124,10 +151,21 @@ public class IncidentService {
     @Transactional
     public IncidentResponse assign(Long id, AssignIncidentRequest request, AccountPrincipal principal) {
         Incident incident = loadVisible(id, principal);
+        requireCurrentVersion(incident, request.version());
         UserAccount assignee = resolveAssignee(request.assigneeId());
         Team team = resolveTeam(request.teamId(), assignee);
         incident.assign(assignee, team, Instant.now());
-        return toResponse(incident);
+        return persist(incident);
+    }
+
+    private void requireCurrentVersion(Incident incident, Long version) {
+        if (version == null || !version.equals(incident.getVersion())) {
+            throw new StaleIncidentException(toResponse(incident));
+        }
+    }
+
+    private IncidentResponse persist(Incident incident) {
+        return toResponse(incidentRepository.saveAndFlush(incident));
     }
 
     private Incident loadVisible(Long id, AccountPrincipal principal) {
@@ -194,7 +232,8 @@ public class IncidentService {
                 assigneeResponse,
                 teamResponse,
                 incident.getCreatedAt(),
-                incident.getUpdatedAt());
+                incident.getUpdatedAt(),
+                incident.getVersion());
     }
 
     private UserResponse toUserResponse(UserAccount user) {

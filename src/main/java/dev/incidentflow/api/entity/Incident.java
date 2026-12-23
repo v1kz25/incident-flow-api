@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 
 /**
@@ -59,6 +60,10 @@ public class Incident {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     protected Incident() {
         // Requerido por JPA
     }
@@ -80,6 +85,7 @@ public class Incident {
         this.reporter = reporter;
         this.createdAt = now;
         this.updatedAt = now;
+        this.version = 0L;
     }
 
     public Long getId() {
@@ -120,6 +126,25 @@ public class Incident {
 
     public Team getTeam() {
         return team;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    /**
+     * Actualiza título, descripción y severidad.
+     *
+     * @param title       título breve
+     * @param description detalle
+     * @param severity    severidad
+     * @param now         instante de la edición
+     */
+    public void updateDetails(String title, String description, Severity severity, Instant now) {
+        this.title = title;
+        this.description = description;
+        this.severity = severity;
+        this.updatedAt = now;
     }
 
     /**

@@ -1,5 +1,6 @@
 package dev.incidentflow.api.exception;
 
+import dev.incidentflow.api.dto.ConflictResponse;
 import dev.incidentflow.api.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
@@ -9,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -85,6 +87,53 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidAssignment(InvalidAssignmentException ex,
                                                                  HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Edición no permitida por el estado del incidente.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 400
+     */
+    @ExceptionHandler(InvalidIncidentEditException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidEdit(InvalidIncidentEditException ex,
+                                                           HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Edición desactualizada: el cliente puede recargar el incidente actual.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 409 con el estado actual
+     */
+    @ExceptionHandler(StaleIncidentException.class)
+    public ResponseEntity<ConflictResponse> handleStale(StaleIncidentException ex, HttpServletRequest request) {
+        ConflictResponse body = new ConflictResponse(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                ex.getCurrent());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    /**
+     * Carrera detectada por el bloqueo optimista de JPA.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 409
+     */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex,
+                                                              HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT,
+                "El incidente cambió desde la última lectura. Recarga los datos e inténtalo de nuevo.",
+                request);
     }
 
     /**
