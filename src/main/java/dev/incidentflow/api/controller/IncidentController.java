@@ -1,15 +1,19 @@
 package dev.incidentflow.api.controller;
 
+import dev.incidentflow.api.dto.AssignIncidentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
+import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
 import dev.incidentflow.api.security.AccountPrincipal;
 import dev.incidentflow.api.service.IncidentService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -65,5 +69,37 @@ public class IncidentController {
     public ResponseEntity<IncidentResponse> findById(@PathVariable Long id,
                                                      @AuthenticationPrincipal AccountPrincipal principal) {
         return ResponseEntity.ok(incidentService.findById(id, principal));
+    }
+
+    /**
+     * Cambia el estado de un incidente.
+     *
+     * @param id        identificador
+     * @param request   nuevo estado
+     * @param principal usuario autenticado
+     * @return el incidente actualizado
+     */
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('AGENT', 'ADMIN')")
+    public ResponseEntity<IncidentResponse> updateStatus(@PathVariable Long id,
+                                                         @Valid @RequestBody UpdateIncidentStatusRequest request,
+                                                         @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(incidentService.updateStatus(id, request, principal));
+    }
+
+    /**
+     * Asigna responsable y equipo.
+     *
+     * @param id        identificador
+     * @param request   asignación
+     * @param principal usuario autenticado
+     * @return el incidente actualizado
+     */
+    @PatchMapping("/{id}/assignment")
+    @PreAuthorize("hasAnyRole('AGENT', 'ADMIN')")
+    public ResponseEntity<IncidentResponse> assign(@PathVariable Long id,
+                                                   @RequestBody AssignIncidentRequest request,
+                                                   @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(incidentService.assign(id, request, principal));
     }
 }

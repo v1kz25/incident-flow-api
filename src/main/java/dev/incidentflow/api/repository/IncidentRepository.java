@@ -16,7 +16,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
      *
      * @return incidentes ordenados por fecha de creación descendente
      */
-    @EntityGraph(attributePaths = "reporter")
+    @EntityGraph(attributePaths = {"reporter", "assignee", "team"})
     List<Incident> findAllByOrderByCreatedAtDesc();
 
     /**
@@ -25,7 +25,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
      * @param reporterId identificador del autor
      * @return incidentes de ese autor, del más reciente al más antiguo
      */
-    @EntityGraph(attributePaths = "reporter")
+    @EntityGraph(attributePaths = {"reporter", "assignee", "team"})
     List<Incident> findByReporterIdOrderByCreatedAtDesc(Long reporterId);
 
     /**
@@ -34,6 +34,6 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
      * @param id identificador del incidente
      * @return el incidente, si existe
      */
-    @EntityGraph(attributePaths = "reporter")
+    @EntityGraph(attributePaths = {"reporter", "assignee", "team"})
     Optional<Incident> findWithReporterById(Long id);
 }
