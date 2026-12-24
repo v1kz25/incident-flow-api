@@ -15,6 +15,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * Traduce las excepciones de la aplicación a respuestas HTTP.
@@ -87,6 +88,31 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidAssignment(InvalidAssignmentException ex,
                                                                  HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Parámetros de consulta inválidos.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 400
+     */
+    @ExceptionHandler(InvalidQueryException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidQuery(InvalidQueryException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Parámetro de ruta o consulta con un tipo incorrecto.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 400
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                            HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "El parámetro " + ex.getName() + " no es válido", request);
     }
 
     /**

@@ -66,7 +66,8 @@ class AccessAndIncidentApiTest {
         mockMvc.perform(get("/api/incidents")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     @Test
@@ -141,7 +142,8 @@ class AccessAndIncidentApiTest {
         mockMvc.perform(get("/api/incidents")
                         .header("Authorization", "Bearer " + alexToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     @Test

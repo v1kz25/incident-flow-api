@@ -11,10 +11,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Incidente reportado por un usuario.
@@ -53,6 +57,13 @@ public class Incident {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "team_id")
     private Team team;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "incident_tags",
+            joinColumns = @JoinColumn(name = "incident_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<Tag> tags = new HashSet<>();
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -132,6 +143,10 @@ public class Incident {
         return version;
     }
 
+    public Set<Tag> getTags() {
+        return tags;
+    }
+
     /**
      * Actualiza título, descripción y severidad.
      *
@@ -168,6 +183,18 @@ public class Incident {
     public void assign(UserAccount assignee, Team team, Instant now) {
         this.assignee = assignee;
         this.team = team;
+        this.updatedAt = now;
+    }
+
+    /**
+     * Sustituye las etiquetas y actualiza la marca temporal.
+     *
+     * @param tags nuevas etiquetas
+     * @param now  instante del cambio
+     */
+    public void replaceTags(Set<Tag> tags, Instant now) {
+        this.tags.clear();
+        this.tags.addAll(tags);
         this.updatedAt = now;
     }
 }
