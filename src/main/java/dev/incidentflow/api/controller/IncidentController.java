@@ -8,6 +8,8 @@ import dev.incidentflow.api.dto.CreateCommentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
 import dev.incidentflow.api.dto.PageResponse;
+import dev.incidentflow.api.dto.PostmortemResponse;
+import dev.incidentflow.api.dto.SavePostmortemRequest;
 import dev.incidentflow.api.dto.TimelineEventResponse;
 import dev.incidentflow.api.dto.UpdateIncidentRequest;
 import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
@@ -15,6 +17,7 @@ import dev.incidentflow.api.dto.UpdateIncidentTagsRequest;
 import dev.incidentflow.api.security.AccountPrincipal;
 import dev.incidentflow.api.service.IncidentAuditService;
 import dev.incidentflow.api.service.IncidentService;
+import dev.incidentflow.api.service.PostmortemService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,10 +43,14 @@ public class IncidentController {
 
     private final IncidentService incidentService;
     private final IncidentAuditService incidentAuditService;
+    private final PostmortemService postmortemService;
 
-    public IncidentController(IncidentService incidentService, IncidentAuditService incidentAuditService) {
+    public IncidentController(IncidentService incidentService,
+                              IncidentAuditService incidentAuditService,
+                              PostmortemService postmortemService) {
         this.incidentService = incidentService;
         this.incidentAuditService = incidentAuditService;
+        this.postmortemService = postmortemService;
     }
 
     /**
@@ -205,5 +213,34 @@ public class IncidentController {
     public ResponseEntity<List<TimelineEventResponse>> timeline(@PathVariable Long id,
                                                                 @AuthenticationPrincipal AccountPrincipal principal) {
         return ResponseEntity.ok(incidentAuditService.timeline(id, principal));
+    }
+
+    /**
+     * Consulta el postmortem de un incidente visible.
+     *
+     * @param id        identificador
+     * @param principal usuario autenticado
+     * @return el postmortem
+     */
+    @GetMapping("/{id}/postmortem")
+    public ResponseEntity<PostmortemResponse> getPostmortem(@PathVariable Long id,
+                                                            @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(postmortemService.find(id, principal));
+    }
+
+    /**
+     * Guarda el postmortem de un incidente resuelto.
+     *
+     * @param id        identificador
+     * @param request   datos y versión
+     * @param principal usuario autenticado
+     * @return el postmortem guardado
+     */
+    @PutMapping("/{id}/postmortem")
+    @PreAuthorize("hasAnyRole('AGENT', 'ADMIN')")
+    public ResponseEntity<PostmortemResponse> savePostmortem(@PathVariable Long id,
+                                                             @Valid @RequestBody SavePostmortemRequest request,
+                                                             @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(postmortemService.save(id, request, principal));
     }
 }

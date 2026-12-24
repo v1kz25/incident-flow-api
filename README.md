@@ -32,3 +32,5 @@ Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
 - `GET /api/incidents/{id}/timeline` devuelve la cronología (creación, edición, estado, asignación y comentarios) con autor y fecha, del más antiguo al más reciente.
 - `GET /api/tags` lista etiquetas; `POST /api/tags` (AGENT/ADMIN) crea una etiqueta.
 - `PATCH /api/incidents/{id}/tags` sustituye las etiquetas y exige `version`.
+- `GET /api/dashboard` resume incidentes visibles con los mismos filtros del listado.
+- `GET /api/incidents/{id}/postmortem` consulta el postmortem; `PUT` (AGENT/ADMIN) lo guarda solo si el incidente está RESOLVED y exige `version`.

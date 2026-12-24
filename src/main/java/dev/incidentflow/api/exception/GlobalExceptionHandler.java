@@ -2,6 +2,7 @@ package dev.incidentflow.api.exception;
 
 import dev.incidentflow.api.dto.ConflictResponse;
 import dev.incidentflow.api.dto.ErrorResponse;
+import dev.incidentflow.api.dto.PostmortemConflictResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -49,6 +50,54 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IncidentNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(IncidentNotFoundException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    /**
+     * Postmortem aún no documentado.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 404
+     */
+    @ExceptionHandler(PostmortemNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePostmortemNotFound(PostmortemNotFoundException ex,
+                                                                  HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    /**
+     * Postmortem no permitido por el estado del incidente.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 400
+     */
+    @ExceptionHandler(InvalidPostmortemException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPostmortem(InvalidPostmortemException ex,
+                                                                 HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /**
+     * Edición desactualizada del postmortem.
+     *
+     * @param ex      excepción capturada
+     * @param request petición en curso
+     * @return respuesta 409
+     */
+    @ExceptionHandler(StalePostmortemException.class)
+    public ResponseEntity<?> handleStalePostmortem(StalePostmortemException ex, HttpServletRequest request) {
+        if (ex.getCurrent() == null) {
+            return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+        }
+        PostmortemConflictResponse body = new PostmortemConflictResponse(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                ex.getCurrent());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     /**
