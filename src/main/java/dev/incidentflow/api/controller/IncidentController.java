@@ -1,11 +1,15 @@
 package dev.incidentflow.api.controller;
 
 import dev.incidentflow.api.dto.AssignIncidentRequest;
+import dev.incidentflow.api.dto.CommentResponse;
+import dev.incidentflow.api.dto.CreateCommentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
+import dev.incidentflow.api.dto.TimelineEventResponse;
 import dev.incidentflow.api.dto.UpdateIncidentRequest;
 import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
 import dev.incidentflow.api.security.AccountPrincipal;
+import dev.incidentflow.api.service.IncidentAuditService;
 import dev.incidentflow.api.service.IncidentService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -29,9 +33,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class IncidentController {
 
     private final IncidentService incidentService;
+    private final IncidentAuditService incidentAuditService;
 
-    public IncidentController(IncidentService incidentService) {
+    public IncidentController(IncidentService incidentService, IncidentAuditService incidentAuditService) {
         this.incidentService = incidentService;
+        this.incidentAuditService = incidentAuditService;
     }
 
     /**
@@ -117,5 +123,47 @@ public class IncidentController {
                                                    @Valid @RequestBody AssignIncidentRequest request,
                                                    @AuthenticationPrincipal AccountPrincipal principal) {
         return ResponseEntity.ok(incidentService.assign(id, request, principal));
+    }
+
+    /**
+     * Publica un comentario en un incidente visible.
+     *
+     * @param id        identificador
+     * @param request   texto
+     * @param principal usuario autenticado
+     * @return el comentario creado
+     */
+    @PostMapping("/{id}/comments")
+    public ResponseEntity<CommentResponse> addComment(@PathVariable Long id,
+                                                      @Valid @RequestBody CreateCommentRequest request,
+                                                      @AuthenticationPrincipal AccountPrincipal principal) {
+        CommentResponse created = incidentAuditService.addComment(id, request, principal);
+        return ResponseEntity.created(URI.create("/api/incidents/" + id + "/comments/" + created.id())).body(created);
+    }
+
+    /**
+     * Lista los comentarios de un incidente visible.
+     *
+     * @param id        identificador
+     * @param principal usuario autenticado
+     * @return comentarios en orden cronológico
+     */
+    @GetMapping("/{id}/comments")
+    public ResponseEntity<List<CommentResponse>> listComments(@PathVariable Long id,
+                                                              @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(incidentAuditService.listComments(id, principal));
+    }
+
+    /**
+     * Devuelve la cronología de auditoría de un incidente visible.
+     *
+     * @param id        identificador
+     * @param principal usuario autenticado
+     * @return eventos del más antiguo al más reciente
+     */
+    @GetMapping("/{id}/timeline")
+    public ResponseEntity<List<TimelineEventResponse>> timeline(@PathVariable Long id,
+                                                                @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(incidentAuditService.timeline(id, principal));
     }
 }
