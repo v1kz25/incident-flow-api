@@ -17,7 +17,8 @@ Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
 - El resto de rutas requieren `Authorization: Bearer <token>`.
 - `GET /api/auth/me` devuelve el usuario autenticado.
 - `POST /api/incidents` crea un incidente OPEN con título, descripción y severidad (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
-- `GET /api/incidents` y `GET /api/incidents/{id}`: un REQUESTER solo ve los suyos; AGENT y ADMIN ven todos.
+- `GET /api/incidents` devuelve una página `{ content, page, size, totalElements, totalPages }` y acepta `status`, `severity`, `assigneeId`, `unassigned`, `teamId`, `tagId`, `q`, `page` y `size`. Un REQUESTER solo ve los suyos; AGENT y ADMIN ven todos.
+- `GET /api/incidents/{id}` obtiene un incidente visible, con sus etiquetas.
 - Sin token: 401. Datos inválidos: 400 con mensaje comprensible.
 - `GET /api/teams` lista equipos; `GET /api/users` (AGENT/ADMIN) lista usuarios y su equipo.
 - `PATCH /api/incidents/{id}/status` (AGENT/ADMIN): OPEN → INVESTIGATING → RESOLVED.
@@ -29,3 +30,5 @@ Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
 - `POST /api/incidents/{id}/comments` con `{ "body" }` publica un comentario si el usuario puede ver el incidente.
 - `GET /api/incidents/{id}/comments` lista comentarios en orden cronológico.
 - `GET /api/incidents/{id}/timeline` devuelve la cronología (creación, edición, estado, asignación y comentarios) con autor y fecha, del más antiguo al más reciente.
+- `GET /api/tags` lista etiquetas; `POST /api/tags` (AGENT/ADMIN) crea una etiqueta.
+- `PATCH /api/incidents/{id}/tags` sustituye las etiquetas y exige `version`.

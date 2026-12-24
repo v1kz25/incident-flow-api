@@ -1,13 +1,17 @@
 package dev.incidentflow.api.controller;
 
+import dev.incidentflow.api.domain.IncidentStatus;
+import dev.incidentflow.api.domain.Severity;
 import dev.incidentflow.api.dto.AssignIncidentRequest;
 import dev.incidentflow.api.dto.CommentResponse;
 import dev.incidentflow.api.dto.CreateCommentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
+import dev.incidentflow.api.dto.PageResponse;
 import dev.incidentflow.api.dto.TimelineEventResponse;
 import dev.incidentflow.api.dto.UpdateIncidentRequest;
 import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
+import dev.incidentflow.api.dto.UpdateIncidentTagsRequest;
 import dev.incidentflow.api.security.AccountPrincipal;
 import dev.incidentflow.api.service.IncidentAuditService;
 import dev.incidentflow.api.service.IncidentService;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -55,14 +60,34 @@ public class IncidentController {
     }
 
     /**
-     * Lista los incidentes visibles para el usuario autenticado.
+     * Lista los incidentes visibles con filtros y paginación.
      *
-     * @param principal usuario autenticado
-     * @return listado de incidentes
+     * @param principal  usuario autenticado
+     * @param status     estado opcional
+     * @param severity   severidad opcional
+     * @param assigneeId responsable opcional
+     * @param unassigned si es verdadero, solo sin responsable
+     * @param teamId     equipo opcional
+     * @param tagId      etiqueta opcional
+     * @param q          texto libre opcional
+     * @param page       índice de página
+     * @param size       tamaño de página
+     * @return página de incidentes
      */
     @GetMapping
-    public ResponseEntity<List<IncidentResponse>> list(@AuthenticationPrincipal AccountPrincipal principal) {
-        return ResponseEntity.ok(incidentService.list(principal));
+    public ResponseEntity<PageResponse<IncidentResponse>> list(
+            @AuthenticationPrincipal AccountPrincipal principal,
+            @RequestParam(required = false) IncidentStatus status,
+            @RequestParam(required = false) Severity severity,
+            @RequestParam(required = false) Long assigneeId,
+            @RequestParam(defaultValue = "false") boolean unassigned,
+            @RequestParam(required = false) Long teamId,
+            @RequestParam(required = false) Long tagId,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(incidentService.list(
+                principal, status, severity, assigneeId, unassigned, teamId, tagId, q, page, size));
     }
 
     /**
@@ -123,6 +148,21 @@ public class IncidentController {
                                                    @Valid @RequestBody AssignIncidentRequest request,
                                                    @AuthenticationPrincipal AccountPrincipal principal) {
         return ResponseEntity.ok(incidentService.assign(id, request, principal));
+    }
+
+    /**
+     * Sustituye las etiquetas de un incidente.
+     *
+     * @param id        identificador
+     * @param request   etiquetas y versión
+     * @param principal usuario autenticado
+     * @return el incidente actualizado
+     */
+    @PatchMapping("/{id}/tags")
+    public ResponseEntity<IncidentResponse> replaceTags(@PathVariable Long id,
+                                                        @Valid @RequestBody UpdateIncidentTagsRequest request,
+                                                        @AuthenticationPrincipal AccountPrincipal principal) {
+        return ResponseEntity.ok(incidentService.replaceTags(id, request, principal));
     }
 
     /**

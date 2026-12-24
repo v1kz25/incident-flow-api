@@ -3,28 +3,42 @@ package dev.incidentflow.api.service;
 import dev.incidentflow.api.domain.IncidentEventType;
 import dev.incidentflow.api.domain.IncidentStatus;
 import dev.incidentflow.api.domain.Role;
+import dev.incidentflow.api.domain.Severity;
 import dev.incidentflow.api.dto.AssignIncidentRequest;
 import dev.incidentflow.api.dto.CreateIncidentRequest;
 import dev.incidentflow.api.dto.IncidentResponse;
+import dev.incidentflow.api.dto.PageResponse;
+import dev.incidentflow.api.dto.TagResponse;
 import dev.incidentflow.api.dto.TeamResponse;
 import dev.incidentflow.api.dto.UpdateIncidentRequest;
 import dev.incidentflow.api.dto.UpdateIncidentStatusRequest;
+import dev.incidentflow.api.dto.UpdateIncidentTagsRequest;
 import dev.incidentflow.api.dto.UserResponse;
 import dev.incidentflow.api.entity.Incident;
+import dev.incidentflow.api.entity.Tag;
 import dev.incidentflow.api.entity.Team;
 import dev.incidentflow.api.entity.UserAccount;
 import dev.incidentflow.api.exception.IncidentNotFoundException;
 import dev.incidentflow.api.exception.InvalidAssignmentException;
 import dev.incidentflow.api.exception.InvalidIncidentEditException;
+import dev.incidentflow.api.exception.InvalidQueryException;
 import dev.incidentflow.api.exception.InvalidStatusTransitionException;
 import dev.incidentflow.api.exception.ResourceNotFoundException;
 import dev.incidentflow.api.exception.StaleIncidentException;
 import dev.incidentflow.api.repository.IncidentRepository;
+import dev.incidentflow.api.repository.IncidentSpecifications;
+import dev.incidentflow.api.repository.TagRepository;
 import dev.incidentflow.api.repository.TeamRepository;
 import dev.incidentflow.api.repository.UserAccountRepository;
 import dev.incidentflow.api.security.AccountPrincipal;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,15 +52,18 @@ public class IncidentService {
     private final IncidentRepository incidentRepository;
     private final UserAccountRepository userAccountRepository;
     private final TeamRepository teamRepository;
+    private final TagRepository tagRepository;
     private final IncidentAuditService incidentAuditService;
 
     public IncidentService(IncidentRepository incidentRepository,
                            UserAccountRepository userAccountRepository,
                            TeamRepository teamRepository,
+                           TagRepository tagRepository,
                            @Lazy IncidentAuditService incidentAuditService) {
         this.incidentRepository = incidentRepository;
         this.userAccountRepository = userAccountRepository;
         this.teamRepository = teamRepository;
+        this.tagRepository = tagRepository;
         this.incidentAuditService = incidentAuditService;
     }
 
@@ -74,17 +91,48 @@ public class IncidentService {
     }
 
     /**
-     * Lista los incidentes visibles para el usuario.
+     * Lista los incidentes visibles con filtros y paginación.
      *
-     * @param principal usuario autenticado
-     * @return incidentes propios si es REQUESTER; todos si es AGENT o ADMIN
+     * @param principal  usuario autenticado
+     * @param status     estado opcional
+     * @param severity   severidad opcional
+     * @param assigneeId responsable opcional
+     * @param unassigned si es verdadero, solo sin responsable
+     * @param teamId     equipo opcional
+     * @param tagId      etiqueta opcional
+     * @param query      texto libre opcional
+     * @param page       índice de página
+     * @param size       tamaño de página
+     * @return página de incidentes
      */
     @Transactional(readOnly = true)
-    public List<IncidentResponse> list(AccountPrincipal principal) {
-        List<Incident> incidents = canSeeAll(principal)
-                ? incidentRepository.findAllByOrderByCreatedAtDesc()
-                : incidentRepository.findByReporterIdOrderByCreatedAtDesc(principal.getId());
-        return incidents.stream().map(this::toResponse).toList();
+    public PageResponse<IncidentResponse> list(AccountPrincipal principal,
+                                               IncidentStatus status,
+                                               Severity severity,
+                                               Long assigneeId,
+                                               boolean unassigned,
+                                               Long teamId,
+                                               Long tagId,
+                                               String query,
+                                               int page,
+                                               int size) {
+        if (page < 0) {
+            throw new InvalidQueryException("La página no puede ser negativa");
+        }
+        if (size < 1 || size > 100) {
+            throw new InvalidQueryException("El tamaño de página debe estar entre 1 y 100");
+        }
+        if (unassigned && assigneeId != null) {
+            throw new InvalidQueryException("No se puede filtrar a la vez por responsable y sin asignar");
+        }
+        Long reporterId = canSeeAll(principal) ? null : principal.getId();
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        Page<Incident> result = incidentRepository.findAll(
+                IncidentSpecifications.matching(reporterId, status, severity, assigneeId, unassigned, teamId, tagId, query),
+                pageable);
+        List<IncidentResponse> content = result.getContent().stream().map(this::toResponse).toList();
+        return new PageResponse<>(content, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     /**
@@ -182,6 +230,38 @@ public class IncidentService {
     }
 
     /**
+     * Sustituye las etiquetas si la versión coincide.
+     *
+     * @param id        identificador
+     * @param request   etiquetas y versión
+     * @param principal usuario autenticado
+     * @return el incidente actualizado
+     */
+    @Transactional
+    public IncidentResponse replaceTags(Long id, UpdateIncidentTagsRequest request, AccountPrincipal principal) {
+        Incident incident = loadVisible(id, principal);
+        requireCurrentVersion(incident, request.version());
+        if (incident.getStatus() == IncidentStatus.RESOLVED) {
+            throw new InvalidIncidentEditException("No se puede editar un incidente resuelto");
+        }
+        Set<Tag> tags = new HashSet<>();
+        for (Long tagId : request.tagIds()) {
+            if (tagId == null) {
+                throw new InvalidQueryException("El identificador de etiqueta no puede ser nulo");
+            }
+            Tag tag = tagRepository.findById(tagId)
+                    .orElseThrow(() -> new ResourceNotFoundException("No existe la etiqueta con id " + tagId));
+            tags.add(tag);
+        }
+        Instant now = Instant.now();
+        incident.replaceTags(tags, now);
+        IncidentResponse response = persist(incident);
+        recordActorEvent(incident, principal, IncidentEventType.CONTENT_UPDATED,
+                "Etiquetas actualizadas", now);
+        return response;
+    }
+
+    /**
      * Carga un incidente si el usuario puede verlo.
      *
      * @param id        identificador
@@ -263,6 +343,10 @@ public class IncidentService {
         TeamResponse teamResponse = incident.getTeam() == null
                 ? null
                 : new TeamResponse(incident.getTeam().getId(), incident.getTeam().getName());
+        List<TagResponse> tags = incident.getTags().stream()
+                .sorted(Comparator.comparing(Tag::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(tag -> new TagResponse(tag.getId(), tag.getName()))
+                .toList();
         return new IncidentResponse(
                 incident.getId(),
                 incident.getTitle(),
@@ -272,6 +356,7 @@ public class IncidentService {
                 reporterResponse,
                 assigneeResponse,
                 teamResponse,
+                tags,
                 incident.getCreatedAt(),
                 incident.getUpdatedAt(),
                 incident.getVersion());
