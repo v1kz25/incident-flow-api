@@ -8,5 +8,6 @@ public enum IncidentEventType {
     CONTENT_UPDATED,
     STATUS_CHANGED,
     ASSIGNMENT_CHANGED,
-    COMMENT_ADDED
+    COMMENT_ADDED,
+    POSTMORTEM_SAVED
 }
