@@ -26,3 +26,6 @@ Al arrancar, si no hay usuarios, se crean estas cuentas de demostración:
 - `PATCH /api/incidents/{id}` edita título, descripción y severidad. Un REQUESTER solo edita los suyos.
 - Toda mutación envía `version`. Si no coincide, la API responde 409 con el incidente actual y no sobrescribe el cambio previo.
 - Un incidente RESOLVED no admite edición de contenido.
+- `POST /api/incidents/{id}/comments` con `{ "body" }` publica un comentario si el usuario puede ver el incidente.
+- `GET /api/incidents/{id}/comments` lista comentarios en orden cronológico.
+- `GET /api/incidents/{id}/timeline` devuelve la cronología (creación, edición, estado, asignación y comentarios) con autor y fecha, del más antiguo al más reciente.

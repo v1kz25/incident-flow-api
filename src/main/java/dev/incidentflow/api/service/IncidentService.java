@@ -1,5 +1,6 @@
 package dev.incidentflow.api.service;
 
+import dev.incidentflow.api.domain.IncidentEventType;
 import dev.incidentflow.api.domain.IncidentStatus;
 import dev.incidentflow.api.domain.Role;
 import dev.incidentflow.api.dto.AssignIncidentRequest;
@@ -24,6 +25,7 @@ import dev.incidentflow.api.repository.UserAccountRepository;
 import dev.incidentflow.api.security.AccountPrincipal;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,13 +38,16 @@ public class IncidentService {
     private final IncidentRepository incidentRepository;
     private final UserAccountRepository userAccountRepository;
     private final TeamRepository teamRepository;
+    private final IncidentAuditService incidentAuditService;
 
     public IncidentService(IncidentRepository incidentRepository,
                            UserAccountRepository userAccountRepository,
-                           TeamRepository teamRepository) {
+                           TeamRepository teamRepository,
+                           @Lazy IncidentAuditService incidentAuditService) {
         this.incidentRepository = incidentRepository;
         this.userAccountRepository = userAccountRepository;
         this.teamRepository = teamRepository;
+        this.incidentAuditService = incidentAuditService;
     }
 
     /**
@@ -62,7 +67,10 @@ public class IncidentService {
                 request.severity(),
                 reporter,
                 Instant.now());
-        return toResponse(incidentRepository.save(incident));
+        Incident saved = incidentRepository.save(incident);
+        incidentAuditService.record(saved, reporter, IncidentEventType.CREATED,
+                "Incidente creado", null, saved.getCreatedAt());
+        return toResponse(saved);
     }
 
     /**
@@ -112,12 +120,16 @@ public class IncidentService {
         if (incident.getStatus() == IncidentStatus.RESOLVED) {
             throw new InvalidIncidentEditException("No se puede editar un incidente resuelto");
         }
+        Instant now = Instant.now();
         incident.updateDetails(
                 request.title().trim(),
                 request.description().trim(),
                 request.severity(),
-                Instant.now());
-        return persist(incident);
+                now);
+        IncidentResponse response = persist(incident);
+        recordActorEvent(incident, principal, IncidentEventType.CONTENT_UPDATED,
+                "Contenido actualizado", now);
+        return response;
     }
 
     /**
@@ -136,8 +148,13 @@ public class IncidentService {
         if (!isAllowedTransition(incident.getStatus(), next)) {
             throw new InvalidStatusTransitionException(incident.getStatus(), next);
         }
-        incident.changeStatus(next, Instant.now());
-        return persist(incident);
+        IncidentStatus previous = incident.getStatus();
+        Instant now = Instant.now();
+        incident.changeStatus(next, now);
+        IncidentResponse response = persist(incident);
+        recordActorEvent(incident, principal, IncidentEventType.STATUS_CHANGED,
+                "Estado cambiado de " + previous + " a " + next, now);
+        return response;
     }
 
     /**
@@ -154,8 +171,31 @@ public class IncidentService {
         requireCurrentVersion(incident, request.version());
         UserAccount assignee = resolveAssignee(request.assigneeId());
         Team team = resolveTeam(request.teamId(), assignee);
-        incident.assign(assignee, team, Instant.now());
-        return persist(incident);
+        Instant now = Instant.now();
+        incident.assign(assignee, team, now);
+        IncidentResponse response = persist(incident);
+        String assigneeLabel = assignee == null ? "sin responsable" : assignee.getDisplayName();
+        String teamLabel = team == null ? "sin equipo" : team.getName();
+        recordActorEvent(incident, principal, IncidentEventType.ASSIGNMENT_CHANGED,
+                "Asignación actualizada: " + assigneeLabel + ", " + teamLabel, now);
+        return response;
+    }
+
+    /**
+     * Carga un incidente si el usuario puede verlo.
+     *
+     * @param id        identificador
+     * @param principal usuario autenticado
+     * @return el incidente
+     */
+    @Transactional(readOnly = true)
+    public Incident loadVisible(Long id, AccountPrincipal principal) {
+        Incident incident = incidentRepository.findWithReporterById(id)
+                .orElseThrow(() -> new IncidentNotFoundException(id));
+        if (!canSeeAll(principal) && !incident.getReporter().getId().equals(principal.getId())) {
+            throw new IncidentNotFoundException(id);
+        }
+        return incident;
     }
 
     private void requireCurrentVersion(Incident incident, Long version) {
@@ -168,13 +208,14 @@ public class IncidentService {
         return toResponse(incidentRepository.saveAndFlush(incident));
     }
 
-    private Incident loadVisible(Long id, AccountPrincipal principal) {
-        Incident incident = incidentRepository.findWithReporterById(id)
-                .orElseThrow(() -> new IncidentNotFoundException(id));
-        if (!canSeeAll(principal) && !incident.getReporter().getId().equals(principal.getId())) {
-            throw new IncidentNotFoundException(id);
-        }
-        return incident;
+    private void recordActorEvent(Incident incident,
+                                  AccountPrincipal principal,
+                                  IncidentEventType type,
+                                  String summary,
+                                  Instant now) {
+        UserAccount actor = userAccountRepository.findById(principal.getId())
+                .orElseThrow(() -> new IncidentNotFoundException(incident.getId()));
+        incidentAuditService.record(incident, actor, type, summary, null, now);
     }
 
     private boolean isAllowedTransition(IncidentStatus current, IncidentStatus next) {
